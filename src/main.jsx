@@ -1,0 +1,142 @@
+import { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Link, NavLink, Outlet, Route, Routes, useNavigate, useOutletContext } from 'react-router';
+import './styles.css';
+
+const storageKey = 'daybook.tasks';
+const initialTasks = [
+  { id: 'plan', title: 'Plan the week ahead', done: false },
+  { id: 'notes', title: 'Organize project notes', done: false },
+  { id: 'desk', title: 'Clear off the desk', done: true },
+];
+const filters = [
+  { label: 'All', path: '/' },
+  { label: 'Open', path: '/open' },
+  { label: 'Done', path: '/done' },
+];
+
+function readTasks() {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    return saved === null ? initialTasks : JSON.parse(saved);
+  } catch {
+    return initialTasks;
+  }
+}
+
+function App() {
+  const [tasks, setTasks] = useState(readTasks);
+  const [draft, setDraft] = useState('');
+  const [storageError, setStorageError] = useState(false);
+  const doneCount = tasks.filter(task => task.done).length;
+  const progress = tasks.length ? Math.round(doneCount / tasks.length * 100) : 0;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(tasks));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }, [tasks]);
+
+  function addTask(title) {
+    const task = { id: crypto.randomUUID(), title, done: false };
+    setTasks(current => [...current, task]);
+    setDraft('');
+  }
+
+  function toggleTask(id) {
+    setTasks(current => current.map(task => task.id === id ? { ...task, done: !task.done } : task));
+  }
+
+  function removeTask(id) {
+    setTasks(current => current.filter(task => task.id !== id));
+  }
+
+  return (
+    <main className="mx-auto w-[min(940px,calc(100%_-_40px))] pb-[50px] max-[560px]:w-[calc(100%_-_28px)]">
+      <header className="masthead flex items-center justify-between gap-3 py-6">
+        <div className="brand"><span className="brand-mark" aria-hidden="true">✓</span> Daybook</div>
+        <time>{new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric' })}</time>
+      </header>
+      <section className="hero" aria-labelledby="page-title">
+        <h1 id="page-title">Your task list<span>.</span></h1>
+        <div className="progress-panel">
+          <div className="progress-label"><label htmlFor="progress">Progress</label><strong>{progress}%</strong></div>
+          <progress id="progress" max="100" value={progress} />
+          <p aria-live="polite">{doneCount} of {tasks.length} tasks complete</p>
+        </div>
+      </section>
+      <Outlet context={{ tasks, draft, setDraft, storageError, addTask, toggleTask, removeTask }} />
+    </main>
+  );
+}
+
+function TaskBoard({ filter }) {
+  const { tasks, draft, setDraft, storageError, addTask, toggleTask, removeTask } = useOutletContext();
+  const navigate = useNavigate();
+  const visibleTasks = tasks.filter(task => filter === 'All' || task.done === (filter === 'Done'));
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const title = draft.trim();
+    if (!title) return;
+    addTask(title);
+    if (filter === 'Done') navigate('/open');
+  }
+
+  return (
+    <section className="board" aria-labelledby="tasks-title">
+      <div className="flex items-center justify-between gap-2.5">
+        <h2 id="tasks-title">Tasks</h2>
+        <nav className="filters flex gap-0.5" aria-label="Filter tasks">
+          {filters.map(({ label, path }) => (
+            <NavLink key={path} to={path} end>{label}</NavLink>
+          ))}
+        </nav>
+      </div>
+      <form onSubmit={handleSubmit}>
+        <label className="sr-only" htmlFor="task-title">New task</label>
+        <input id="task-title" value={draft} onChange={event => setDraft(event.target.value)} placeholder="What needs doing?" maxLength={240} />
+        <button className="add" type="submit" disabled={!draft.trim()}>Add task</button>
+      </form>
+      {storageError && <p role="status">Browser storage is unavailable. Changes may disappear when you reload.</p>}
+      {visibleTasks.length ? (
+        <ul>
+          {visibleTasks.map(task => (
+            <li key={task.id} className={task.done ? 'done' : undefined}>
+              <label>
+                <input type="checkbox" checked={task.done} onChange={() => toggleTask(task.id)} />
+                <span>{task.title}</span>
+              </label>
+              <button className="remove" type="button" aria-label={`Delete ${task.title}`} onClick={() => removeTask(task.id)}>×</button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="empty">{filter === 'All' ? 'Add a task to get started.' : filter === 'Open' ? 'No open tasks.' : 'No completed tasks yet.'}</p>}
+    </section>
+  );
+}
+
+function NotFound() {
+  return (
+    <section className="board" aria-labelledby="not-found-title">
+      <h2 id="not-found-title">Page not found</h2>
+      <Link className="mt-2 inline-block underline" to="/">Back to all tasks</Link>
+    </section>
+  );
+}
+
+createRoot(document.getElementById('root')).render(
+  <BrowserRouter>
+    <Routes>
+      <Route element={<App />}>
+        {filters.map(({ label, path }) => (
+          <Route key={path} path={path} element={<TaskBoard filter={label} />} />
+        ))}
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  </BrowserRouter>,
+);
