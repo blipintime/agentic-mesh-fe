@@ -1,7 +1,22 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, NavLink, Outlet, Route, Routes, useNavigate, useOutletContext } from 'react-router';
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router';
 import './styles.css';
+
+const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+
+function apiFetch(path, options) {
+  return fetch(`${apiBase}/api/${path}`, { ...options, credentials: 'include' });
+}
+
+async function hasSession(signal) {
+  const response = await apiFetch('fe_session', { signal, cache: 'no-store' });
+  if (response.status === 401) return false;
+  if (!response.ok || (await response.json()).logged_in !== true) {
+    throw new Error('Unable to verify session');
+  }
+  return true;
+}
 
 const storageKey = 'daybook.tasks';
 const initialTasks = [
@@ -128,15 +143,117 @@ function NotFound() {
   );
 }
 
-createRoot(document.getElementById('root')).render(
-  <BrowserRouter basename={import.meta.env.BASE_URL}>
+function Login({ onLogin }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleLogin(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setPending(true);
+    setError('');
+
+    try {
+      const response = await apiFetch('fe_login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fe_username: fields.get('username'),
+          fe_password: fields.get('password'),
+        }),
+      });
+
+      if (response.status === 403) {
+        setError('The user name or password is incorrect.');
+      } else if (!response.ok) {
+        setError('Unable to log in. Please try again.');
+      } else if (await hasSession()) {
+        onLogin();
+      } else {
+        setError('The browser could not start a session. Check that cookies are enabled.');
+      }
+    } catch {
+      setError('Unable to log in. Please try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <main className="login-layout">
+      <section className="board" aria-labelledby="login-title">
+        <h1 id="login-title">Log in<span>.</span></h1>
+        <form className="login-form" onSubmit={handleLogin}>
+          <label htmlFor="login-username">User name</label>
+          <input id="login-username" name="username" autoComplete="username" required />
+          <label htmlFor="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autoComplete="current-password" required />
+          <button className="add" type="submit" disabled={pending}>
+            {pending ? 'Logging in…' : 'Log in'}
+          </button>
+          {error && <p className="login-error" role="alert">{error}</p>}
+        </form>
+      </section>
+    </main>
+  );
+}
+
+function SessionRoutes() {
+  const location = useLocation();
+  const [session, setSession] = useState('checking');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    hasSession(controller.signal).then(loggedIn => {
+      if (!controller.signal.aborted) {
+        setSession(loggedIn ? 'authenticated' : 'anonymous');
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setSession('unavailable');
+    });
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (session === 'checking') {
+    return <main className="login-layout"><p role="status">Checking session…</p></main>;
+  }
+
+  if (session === 'unavailable') {
+    return (
+      <main className="login-layout">
+        <p role="alert">Unable to check your session.</p>
+        <button className="add" type="button" onClick={() => {
+          setSession('checking');
+          setAttempt(current => current + 1);
+        }}>Try again</button>
+      </main>
+    );
+  }
+
+  const signedIn = session === 'authenticated';
+  const returnTo = location.state?.returnTo ?? '/';
+
+  return (
     <Routes>
-      <Route element={<App />}>
+      <Route path="/login" element={signedIn
+        ? <Navigate to={returnTo} replace />
+        : <Login onLogin={() => setSession('authenticated')} />}
+      />
+      <Route element={signedIn ? <App /> : <Navigate to="/login" replace state={{
+        returnTo: { pathname: location.pathname, search: location.search, hash: location.hash },
+      }} />}>
         {filters.map(({ label, path }) => (
           <Route key={path} path={path} element={<TaskBoard filter={label} />} />
         ))}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+  );
+}
+
+createRoot(document.getElementById('root')).render(
+  <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <SessionRoutes />
   </BrowserRouter>,
 );

@@ -55,3 +55,10 @@ li input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: v
   .hero { grid-template-columns: 1fr; padding-top: 40px; }
   .progress-panel { max-width: 100%; }
 }
+
+.login-layout { width: min(420px, calc(100% - 32px)); margin: clamp(32px, 12vh, 120px) auto; }
+.login-layout h1 { font-size: clamp(2.75rem, 9vw, 4.25rem); }
+.login-form { display: grid; gap: 8px; margin-bottom: 0; }
+.login-form label { font-weight: 650; }
+.login-form input + label, .login-form button { margin-top: 8px; }
+.login-error { color: #8b3228; margin: 4px 0 0; }
