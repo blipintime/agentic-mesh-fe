@@ -140,6 +140,7 @@ function TaskBoard({ filter }) {
 
 function AIQuery({ onSessionExpired }) {
   const [question, setQuestion] = useState('');
+  const [useLangChain, setUseLangChain] = useState(false);
   const [answer, setAnswer] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -148,6 +149,7 @@ function AIQuery({ onSessionExpired }) {
     event.preventDefault();
     const query = question.trim();
     if (!query || pending) return;
+    const service = useLangChain ? 'qa.answer.langchain' : 'qa.answer';
 
     setPending(true);
     setAnswer(null);
@@ -157,7 +159,7 @@ function AIQuery({ onSessionExpired }) {
       const response = await apiFetch('invoke', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-FE-Session': '1' },
-        body: JSON.stringify({ service: 'qa.answer', input: { query } }),
+        body: JSON.stringify({ service, input: { query } }),
       });
       if (response.status === 401) {
         onSessionExpired();
@@ -179,10 +181,11 @@ function AIQuery({ onSessionExpired }) {
   return (
     <section className="board query-board" aria-labelledby="query-title">
       <h1 id="query-title">AI Query</h1>
-      <form onSubmit={handleAnswer}>
+      <form className="query-form" onSubmit={handleAnswer}>
         <label className="sr-only" htmlFor="ai-question">Your question</label>
-        <input
+        <textarea
           id="ai-question"
+          rows={3}
           value={question}
           onChange={event => setQuestion(event.target.value)}
           placeholder="My question is..."
@@ -191,6 +194,15 @@ function AIQuery({ onSessionExpired }) {
           required
         />
         <button className="add" type="submit" disabled={pending || !question.trim()}>Answer</button>
+        <label className="query-option">
+          <input
+            type="checkbox"
+            checked={useLangChain}
+            onChange={event => setUseLangChain(event.target.checked)}
+            disabled={pending}
+          />
+          Use LangChain
+        </label>
       </form>
       <div role="status">
         {pending && <p>Getting an answer…</p>}

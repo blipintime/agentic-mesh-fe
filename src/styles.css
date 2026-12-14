@@ -69,3 +69,8 @@ li input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: v
 .query-board { margin-top: clamp(24px, 5vw, 48px); }
 .query-board h1 { font-size: clamp(2.5rem, 7vw, 4rem); }
 .query-answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+
+.query-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.query-form textarea { resize: vertical; background: #fafaf6; border: 1px solid #c9d0c3; border-radius: 10px; padding: 11px 12px; }
+.query-option { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.query-option input { flex: none; width: 18px; height: 18px; accent-color: var(--green); }
