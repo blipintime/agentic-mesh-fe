@@ -62,3 +62,10 @@ li input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: v
 .login-form label { font-weight: 650; }
 .login-form input + label, .login-form button { margin-top: 8px; }
 .login-error { color: #8b3228; margin: 4px 0 0; }
+
+.masthead { flex-wrap: wrap; }
+.masthead-nav { display: flex; align-items: center; gap: clamp(12px, 3vw, 28px); }
+.masthead-nav a[aria-current="page"] { background: #1d4332; }
+.query-board { margin-top: clamp(24px, 5vw, 48px); }
+.query-board h1 { font-size: clamp(2.5rem, 7vw, 4rem); }
+.query-answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }

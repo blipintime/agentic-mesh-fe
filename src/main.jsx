@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router';
+import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useMatch, useNavigate, useOutletContext } from 'react-router';
 import './styles.css';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
@@ -40,6 +40,7 @@ function readTasks() {
 }
 
 function App() {
+  const isQueryPage = useMatch("/ai-query");
   const [tasks, setTasks] = useState(readTasks);
   const [draft, setDraft] = useState('');
   const [storageError, setStorageError] = useState(false);
@@ -72,17 +73,20 @@ function App() {
   return (
     <main className="mx-auto w-[min(940px,calc(100%_-_40px))] pb-[50px] max-[560px]:w-[calc(100%_-_28px)]">
       <header className="masthead flex items-center justify-between gap-3 py-6">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">✓</span> Daybook</div>
+        <nav className="masthead-nav" aria-label="Main navigation">
+          <Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">✓</span> Daybook</Link>
+          <NavLink className="add" to="/ai-query">AI Query</NavLink>
+        </nav>
         <time>{new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric' })}</time>
       </header>
-      <section className="hero" aria-labelledby="page-title">
+      {!isQueryPage && <section className="hero" aria-labelledby="page-title">
         <h1 id="page-title">Your task list<span>.</span></h1>
         <div className="progress-panel">
           <div className="progress-label"><label htmlFor="progress">Progress</label><strong>{progress}%</strong></div>
           <progress id="progress" max="100" value={progress} />
           <p aria-live="polite">{doneCount} of {tasks.length} tasks complete</p>
         </div>
-      </section>
+      </section>}
       <Outlet context={{ tasks, draft, setDraft, storageError, addTask, toggleTask, removeTask }} />
     </main>
   );
@@ -130,6 +134,69 @@ function TaskBoard({ filter }) {
           ))}
         </ul>
       ) : <p className="empty">{filter === 'All' ? 'Add a task to get started.' : filter === 'Open' ? 'No open tasks.' : 'No completed tasks yet.'}</p>}
+    </section>
+  );
+}
+
+function AIQuery({ onSessionExpired }) {
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState(null);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+
+  async function handleAnswer(event) {
+    event.preventDefault();
+    const query = question.trim();
+    if (!query || pending) return;
+
+    setPending(true);
+    setAnswer(null);
+    setError('');
+
+    try {
+      const response = await apiFetch('invoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-FE-Session': '1' },
+        body: JSON.stringify({ service: 'qa.answer', input: { query } }),
+      });
+      if (response.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      if (!response.ok) throw new Error('Query failed');
+      const result = await response.json();
+      if (typeof result.output?.answer !== 'string' || !result.output.answer.trim()) {
+        throw new Error('Missing answer');
+      }
+      setAnswer(result.output.answer);
+    } catch {
+      setError('Unable to get an answer. Please try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="board query-board" aria-labelledby="query-title">
+      <h1 id="query-title">AI Query</h1>
+      <form onSubmit={handleAnswer}>
+        <label className="sr-only" htmlFor="ai-question">Your question</label>
+        <input
+          id="ai-question"
+          value={question}
+          onChange={event => setQuestion(event.target.value)}
+          placeholder="My question is..."
+          maxLength={4000}
+          readOnly={pending}
+          required
+        />
+        <button className="add" type="submit" disabled={pending || !question.trim()}>Answer</button>
+      </form>
+      <div role="status">
+        {pending && <p>Getting an answer…</p>}
+        {answer && <p className="query-answer">{answer}</p>}
+      </div>
+      {error && <p className="login-error" role="alert">{error}</p>}
     </section>
   );
 }
@@ -246,6 +313,7 @@ function SessionRoutes() {
         {filters.map(({ label, path }) => (
           <Route key={path} path={path} element={<TaskBoard filter={label} />} />
         ))}
+        <Route path="/ai-query" element={<AIQuery onSessionExpired={() => setSession('anonymous')} />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
