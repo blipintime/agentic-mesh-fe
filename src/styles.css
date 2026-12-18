@@ -64,7 +64,7 @@ li input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: v
 .login-error { color: #8b3228; margin: 4px 0 0; }
 
 .masthead { flex-wrap: wrap; }
-.masthead-nav { display: flex; align-items: center; gap: clamp(12px, 3vw, 28px); }
+.masthead-nav { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(12px, 3vw, 28px); }
 .masthead-nav a[aria-current="page"] { background: #1d4332; }
 .query-board { margin-top: clamp(24px, 5vw, 48px); }
 .query-board h1 { font-size: clamp(2.5rem, 7vw, 4rem); }
@@ -72,3 +72,12 @@ li input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: v
 
 .query-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 .query-form textarea { resize: vertical; background: #fafaf6; border: 1px solid #c9d0c3; border-radius: 10px; padding: 11px 12px; }
+
+.report-heading { margin-top: 1.25rem; }
+.report-period { color: #535d52; margin: .25rem 0 1rem; }
+.report-chart { overflow-x: auto; }
+.report-chart svg { display: block; width: 100%; min-width: 640px; }
+.report-chart text { fill: #535d52; font-size: 14px; }
+.report-chart circle { fill: #b42318; }
+.chart-grid { stroke: var(--line); }
+.chart-axis { stroke: #535d52; }

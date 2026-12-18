@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useMatch, useNavigate, useOutletContext } from 'react-router';
+import { Reports } from './reports.jsx';
 import './styles.css';
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
 
 function apiFetch(path, options) {
-  return fetch(`${apiBase}/api/${path}`, { ...options, credentials: 'include' });
+  return fetch(`${apiBase}${path}`, { ...options, credentials: 'include' });
 }
 
 async function hasSession(signal) {
-  const response = await apiFetch('fe_session', { signal, cache: 'no-store' });
+  const response = await apiFetch('/api/fe_session', { signal, cache: 'no-store' });
   if (response.status === 401) return false;
   if (!response.ok || (await response.json()).logged_in !== true) {
     throw new Error('Unable to verify session');
@@ -41,6 +42,7 @@ function readTasks() {
 
 function App() {
   const isQueryPage = useMatch("/ai-query");
+  const isReportsPage = useMatch('/reports');
   const [tasks, setTasks] = useState(readTasks);
   const [draft, setDraft] = useState('');
   const [storageError, setStorageError] = useState(false);
@@ -76,10 +78,11 @@ function App() {
         <nav className="masthead-nav" aria-label="Main navigation">
           <Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">✓</span> Daybook</Link>
           <NavLink className="add" to="/ai-query">AI Query</NavLink>
+          <NavLink className="add" to="/reports">Reports</NavLink>
         </nav>
         <time>{new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric' })}</time>
       </header>
-      {!isQueryPage && <section className="hero" aria-labelledby="page-title">
+      {!isQueryPage && !isReportsPage && <section className="hero" aria-labelledby="page-title">
         <h1 id="page-title">Your task list<span>.</span></h1>
         <div className="progress-panel">
           <div className="progress-label"><label htmlFor="progress">Progress</label><strong>{progress}%</strong></div>
@@ -159,7 +162,7 @@ function AIQuery({ onSessionExpired }) {
     setError('');
 
     try {
-      const response = await apiFetch('invoke', {
+      const response = await apiFetch('/api/invoke', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-FE-Session': '1' },
         body: JSON.stringify({ service, input }),
@@ -243,7 +246,7 @@ function Login({ onLogin }) {
     setError('');
 
     try {
-      const response = await apiFetch('fe_login', {
+      const response = await apiFetch('/api/fe_login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -291,6 +294,7 @@ function SessionRoutes() {
   const location = useLocation();
   const [session, setSession] = useState('checking');
   const [attempt, setAttempt] = useState(0);
+  const expireSession = useCallback(() => setSession('anonymous'), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -335,7 +339,8 @@ function SessionRoutes() {
         {filters.map(({ label, path }) => (
           <Route key={path} path={path} element={<TaskBoard filter={label} />} />
         ))}
-        <Route path="/ai-query" element={<AIQuery onSessionExpired={() => setSession('anonymous')} />} />
+        <Route path="/ai-query" element={<AIQuery onSessionExpired={expireSession} />} />
+        <Route path="/reports" element={<Reports apiFetch={apiFetch} onSessionExpired={expireSession} />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
