@@ -73,6 +73,13 @@ li input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: v
 .query-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 .query-form textarea { resize: vertical; background: #fafaf6; border: 1px solid #c9d0c3; border-radius: 10px; padding: 11px 12px; }
 
+.stream-output { display: grid; gap: 18px; margin-top: 12px; }
+.stream-events h2, .stream-answer h2 { margin-bottom: 8px; font-size: 1rem; color: #445548; }
+.stream-events li { justify-content: flex-start; gap: 10px; padding: 6px 0; font-size: .92rem; }
+.stream-stage { flex-shrink: 0; border-radius: 6px; padding: 2px 8px; background: #e5ebdf; color: #203d2d; font-size: .8rem; font-weight: 650; }
+.stream-event-error .stream-stage { background: #f8eae6; color: #8b3228; }
+.stream-answer .query-answer { margin: 0; }
+
 .report-heading { margin-top: 1.25rem; }
 .report-period { color: #535d52; margin: .25rem 0 1rem; }
 .report-chart { overflow-x: auto; }
