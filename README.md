@@ -43,3 +43,43 @@ For local development, run `mywebsite-api` on `127.0.0.1:8000` with the login
 environment variables configured. Leave `VITE_API_BASE_URL` unset so Vite
 proxies `/api` requests to that server. Open the app with `localhost` for local
 testing of the secure cookie.
+
+## AI Query routes
+
+Both routes send authenticated `POST /api/invoke` requests (with the
+`X-FE-Session: 1` header) and return users to login if the API responds with
+`401`.
+
+### `/ai-query`
+
+Implemented in `src/ai-query.jsx`, this view provides two question textareas
+(each up to 4,000 characters) and an **Answer** button:
+
+- Filling in **one** textarea sends `service: "qa.answer"` with `{ query }` and
+  displays the returned answer.
+- Filling in **both** textareas sends `service: "qa.answer.langchain"` with
+  `{ query, other_query }` and displays both answers side-by-side in order as
+  **Answer 1** and **Answer 2**.
+
+While waiting for a response, the inputs are read-only and the page shows
+`Getting an answer…`. Failed or malformed responses display an error alert.
+
+### `/ai-query-streaming`
+
+Implemented in `src/streaming-query.jsx`, this view provides a single question
+textarea (up to 4,000 characters) and an **Answer** button. Submitting sends
+`service: "qa.answer.streaming"` with `{ query }` and reads the Server-Sent
+Events (`text/event-stream`) response incrementally:
+
+- **`status` events** are appended below the textarea in a readable list with
+  a stage badge (for example `started`, `retrieving_documents`,
+  `documents_retrieved`, or `generating`) and message.
+- **`chunk` events** append text live under **Streaming answer…** as it
+  arrives.
+- **`done` events** show the final answer under **Answer** and record a
+  `completed` event.
+- **`error` events** (or truncated/failed HTTP responses) record a `failed`
+  event and show an error alert.
+
+Navigating away or unmounting cancels any in-flight stream via
+`AbortController`.
